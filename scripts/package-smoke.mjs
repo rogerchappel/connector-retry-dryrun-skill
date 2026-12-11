@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { assertPackageContract } from "./package-smoke-contract.mjs";
 
 const workspace = mkdtempSync(join(tmpdir(), "connector-retry-package-smoke-"));
 
@@ -19,17 +20,10 @@ try {
   const required = [
     "dist/src/cli.js", "dist/src/cli.d.ts", "dist/src/index.js", "dist/src/index.d.ts", "README.md",
     "SKILL.md", "LICENSE", "CHANGELOG.md", "fixtures/slack-failure.json",
-    "docs/RELEASE_CANDIDATE.md", "scripts/smoke.sh"
+    "docs/RELEASE_CANDIDATE.md", "scripts/smoke.sh", "scripts/package-smoke-contract.mjs"
   ];
   const forbidden = ["dist/src/test/core.test.js", "dist/src/test/core.test.d.ts", "src/cli.ts", "src/index.ts"];
-  const missing = required.filter((file) => !files.has(file));
-  const unexpected = forbidden.filter((file) => files.has(file));
-
-  if (missing.length || unexpected.length) {
-    if (missing.length) console.error(`Package smoke failed; missing files:\n${missing.join("\n")}`);
-    if (unexpected.length) console.error(`Package smoke failed; unexpectedly packed:\n${unexpected.join("\n")}`);
-    process.exit(1);
-  }
+  assertPackageContract({ files, required, forbidden });
 
   const manifest = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8"));
   const packedManifest = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
