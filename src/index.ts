@@ -114,8 +114,8 @@ export function classify(log: ActionLog): Omit<RetryPlan,'source'> {
     return { connector, action, classification:'safe', approval:'none', rationale, idempotencyKey:log.idempotencyKey ?? null, evidence, nextSteps:['Retry may be queued after preserving the original failure evidence.'] };
   }
   if (hasKey) {
-    rationale.push('Mutation has an idempotency key that can be reused for a single retry attempt.');
-    return { connector, action, classification:'needs_human_approval', approval:'recommended', rationale, idempotencyKey:log.idempotencyKey ?? null, evidence, nextSteps:['Confirm the original request did not complete visibly.', 'Retry once with the same idempotency key.'] };
+    rationale.push('Mutation includes an idempotency key, but key presence alone does not prove the provider supports it or that it is safe to reuse.');
+    return { connector, action, classification:'needs_human_approval', approval:'required', rationale, idempotencyKey:log.idempotencyKey ?? null, evidence, nextSteps:['Verify the provider documents idempotency support for this operation and key scope.', 'Confirm the original request did not complete and the provider permits reusing this exact key.', 'Only after verification, request human approval for at most one retry with the same key.'] };
   }
   rationale.push('Mutation lacks an idempotency key, so a blind retry may duplicate side effects.');
   return { connector, action, classification:'needs_idempotency_key', approval:'required', rationale, idempotencyKey:null, evidence, nextSteps:['Create or recover a stable idempotency key.', 'Get human approval before retrying.'] };
