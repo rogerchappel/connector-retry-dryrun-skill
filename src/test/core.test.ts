@@ -93,12 +93,14 @@ test('rejects empty and whitespace-only idempotency keys on action logs and retr
   }
 });
 test('classifies mutation without idempotency as approval gated', () => { const log = JSON.parse(fs.readFileSync(fixturePath,'utf8')); const plan = planFromLog('fixtures/slack-failure.json', log); assert.equal(plan.classification, 'needs_idempotency_key'); assert.equal(checkPlan(plan).length, 0); });
-test('classifies keyed update with approval guidance', () => { const log = JSON.parse(fs.readFileSync(path.join(projectRoot, 'fixtures/crm-update.json'),'utf8')); const plan = planFromLog('fixtures/crm-update.json', log); assert.equal(plan.classification, 'needs_human_approval'); assert.equal(plan.approval, 'recommended'); });
-test('classifies keyed reversible mutations with approval guidance', () => {
+test('classifies keyed update with mandatory provider verification and approval', () => { const log = JSON.parse(fs.readFileSync(path.join(projectRoot, 'fixtures/crm-update.json'),'utf8')); const plan = planFromLog('fixtures/crm-update.json', log); assert.equal(plan.classification, 'needs_human_approval'); assert.equal(plan.approval, 'required'); assert.match(plan.rationale.join(' '), /does not prove the provider supports it/); assert.match(plan.nextSteps.join(' '), /documents idempotency support/); assert.match(plan.nextSteps.join(' '), /permits reusing this exact key/); });
+test('classifies keyed reversible mutations with mandatory provider verification', () => {
   for (const action of ['contacts.patch', 'putRecord', 'records-upsert', 'members.add', 'addMember', 'messages.edit', 'setContact', 'files.move', 'CRMWrite']) {
     const plan = planFromLog('fixture.json', { connector: 'test', action, idempotencyKey: 'key-1' });
     assert.equal(plan.classification, 'needs_human_approval', action);
-    assert.equal(plan.approval, 'recommended', action);
+    assert.equal(plan.approval, 'required', action);
+    assert.match(plan.nextSteps.join(' '), /Verify the provider documents idempotency support/, action);
+    assert.match(plan.nextSteps.join(' '), /permits reusing this exact key/, action);
   }
 });
 test('keeps keyed irreversible actions non-retryable', () => {
@@ -127,7 +129,10 @@ test('blocks retries for successful and completed records before action heuristi
 test('continues normal retry classification for failed records', () => {
   assert.equal(planFromLog('fixture.json', { connector: 'test', action: 'messages.get', status: 'failed' }).classification, 'safe');
   assert.equal(planFromLog('fixture.json', { connector: 'test', action: 'post_message', status: 'failed' }).classification, 'needs_idempotency_key');
-  assert.equal(planFromLog('fixture.json', { connector: 'test', action: 'post_message', status: 'failed', idempotencyKey: 'retry-1' }).classification, 'needs_human_approval');
+  const keyed = planFromLog('fixture.json', { connector: 'test', action: 'post_message', status: 'failed', idempotencyKey: 'retry-1' });
+  assert.equal(keyed.classification, 'needs_human_approval');
+  assert.equal(keyed.approval, 'required');
+  assert.match(keyed.nextSteps.join(' '), /Verify the provider documents idempotency support/);
 });
 test('reports the exact diagnostic for unknown terminal-like provider statuses', () => {
   const diagnostic = 'action log.status must be one of: failed, failure, error, errored, timeout, timed_out, success, succeeded, successful, complete, completed, pending, queued, running, in_progress';
