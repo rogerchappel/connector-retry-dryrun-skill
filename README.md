@@ -67,7 +67,9 @@ Classification, approval, and idempotency must agree:
 - `safe` requires `approval: "none"`.
 - `needs_idempotency_key` requires `approval: "required"` and no key.
 - `needs_human_approval` requires a key and `recommended` or `required`
-  approval.
+  approval. A key's presence is not evidence of provider support or safe reuse;
+  generated plans require provider-contract verification and human approval
+  before any retry.
 - `do_not_retry` requires `approval: "required"`.
 
 Mutation detection recognizes boundary-delimited action verbs including
@@ -76,7 +78,10 @@ Mutation detection recognizes boundary-delimited action verbs including
 `upload`, `reply`, `close`, `disable`, and `cancel`. Destructive or
 state-closing verbs (`delete`, `remove`, `archive`, `close`, `disable`, and
 `cancel`) are classified as `do_not_retry`; the other mutation verbs follow
-the idempotency-key policy above. Camel/Pascal names split both ordinary word transitions (`crmWrite`)
+the idempotency-key policy above. A supplied key does not establish that the
+provider honors it, its scope covers this operation, or reuse is permitted;
+verify those contract details and that the original request did not complete
+before requesting human approval. Camel/Pascal names split both ordinary word transitions (`crmWrite`)
 and acronym-to-word transitions (`CRMWrite`, `HTTPDelete`); acronym-containing
 read actions such as `CRMRead` remain safe. See
 [the safety model](docs/SAFETY.md#action-name-heuristic) for boundary examples
@@ -101,7 +106,10 @@ npm run demo
 The Slack fixture models a timed-out message post without an idempotency key, so
 the planner classifies it as `needs_idempotency_key` with required approval. The
 CRM fixture includes an idempotency key, so it is classified as
-`needs_human_approval` with recommended approval and a single-retry next step.
+`needs_human_approval` with required approval. Key presence alone is not proof
+that a provider supports idempotency or permits reuse: verify the operation's
+provider documentation, key scope, and reuse rules before considering at most
+one retry with the same key.
 The demo renders both Markdown plans to standard output and does not execute a
 retry.
 
