@@ -72,6 +72,8 @@ Classification, approval, and idempotency must agree:
   before any retry.
 - `do_not_retry` requires `approval: "required"`.
 
+Mutation detection recognizes boundary-delimited action verbs in the action name and in top-level string payload fields `operation`, `action`, and `method`. These explicit operation fields use the same tokenization as action names, so (for example) `{ "operation": "delete" }` is non-retryable even when the action name is `execute`. Other payload content is not recursively interpreted as an operation. A payload with no recognized mutation evidence does not itself change classification.
+
 Mutation detection recognizes boundary-delimited action verbs including
 `post`, `send`, `comment`, `create`, `update`, `patch`, `put`, `upsert`,
 `add`, `edit`, `set`, `move`, `delete`, `remove`, `archive`, `write`, `publish`,

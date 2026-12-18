@@ -92,6 +92,16 @@ test('rejects empty and whitespace-only idempotency keys on action logs and retr
     assert.throws(() => classify({ connector: 'test', action: 'post_message', idempotencyKey }), /idempotencyKey must be a non-empty string/);
   }
 });
+test('classifies payload operation evidence as mutation, including destructive operations', () => {
+  const remove = classify({ connector: 'test', action: 'execute', payload: { operation: 'delete' } });
+  assert.equal(remove.classification, 'do_not_retry');
+  assert.equal(remove.approval, 'required');
+  const update = classify({ connector: 'test', action: 'execute', payload: { operation: 'record.update' } });
+  assert.equal(update.classification, 'needs_idempotency_key');
+  assert.equal(update.approval, 'required');
+  assert.equal(classify({ connector: 'test', action: 'execute', payload: { operation: 'read' } }).classification, 'safe');
+  assert.equal(classify({ connector: 'test', action: 'execute', payload: { data: { operation: 'delete' } } }).classification, 'safe');
+});
 test('classifies mutation without idempotency as approval gated', () => { const log = JSON.parse(fs.readFileSync(fixturePath,'utf8')); const plan = planFromLog('fixtures/slack-failure.json', log); assert.equal(plan.classification, 'needs_idempotency_key'); assert.equal(checkPlan(plan).length, 0); });
 test('classifies keyed update with mandatory provider verification and approval', () => { const log = JSON.parse(fs.readFileSync(path.join(projectRoot, 'fixtures/crm-update.json'),'utf8')); const plan = planFromLog('fixtures/crm-update.json', log); assert.equal(plan.classification, 'needs_human_approval'); assert.equal(plan.approval, 'required'); assert.match(plan.rationale.join(' '), /does not prove the provider supports it/); assert.match(plan.nextSteps.join(' '), /documents idempotency support/); assert.match(plan.nextSteps.join(' '), /permits reusing this exact key/); });
 test('classifies keyed reversible mutations with mandatory provider verification', () => {

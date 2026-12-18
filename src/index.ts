@@ -75,6 +75,14 @@ function actionSegments(action: string): string[] {
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
 }
+function payloadOperationSegments(payload: Record<string, unknown>): string[] {
+  const operations: string[] = [];
+  for (const key of ['operation', 'action', 'method']) {
+    const value = payload[key];
+    if (typeof value === 'string') operations.push(...actionSegments(value));
+  }
+  return operations;
+}
 export function classify(log: ActionLog): Omit<RetryPlan,'source'> {
   validateActionLog(log);
   const action = log.action;
@@ -82,7 +90,8 @@ export function classify(log: ActionLog): Omit<RetryPlan,'source'> {
   const rationale: string[] = [];
   const evidence = Array.isArray(log.evidence) ? log.evidence : [];
   const segments = actionSegments(action);
-  const mutates = segments.some((segment) => mutationVerbs.has(segment));
+  const operationSegments = [...segments, ...payloadOperationSegments(log.payload ?? {})];
+  const mutates = operationSegments.some((segment) => mutationVerbs.has(segment));
   const hasKey = Boolean(log.idempotencyKey);
   const normalizedStatus = log.status?.trim().toLowerCase();
   if (normalizedStatus && completedStatuses.has(normalizedStatus)) {
@@ -105,7 +114,7 @@ export function classify(log: ActionLog): Omit<RetryPlan,'source'> {
       ],
     };
   }
-  if (segments.some((segment) => irreversibleVerbs.has(segment))) {
+  if (operationSegments.some((segment) => irreversibleVerbs.has(segment))) {
     rationale.push('Destructive or state-closing operations are irreversible without live provider state.');
     return { connector, action, classification:'do_not_retry', approval:'required', rationale, idempotencyKey:log.idempotencyKey ?? null, evidence, nextSteps:['Do not retry automatically. Ask a human owner to inspect provider state.'] };
   }
