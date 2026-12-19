@@ -36,6 +36,7 @@
     "demo": "npm run build && bash scripts/demo.sh",
     "smoke": "npm run build && bash scripts/smoke.sh",
     "package:smoke": "npm run build && node scripts/package-smoke.mjs",
+    "package:contents": "npm run build && node scripts/package-smoke-contract.mjs",
     "release:check": "npm run check && npm test && npm run smoke && npm run package:smoke"
   },
   "keywords": [
